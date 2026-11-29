@@ -57,8 +57,11 @@ in
   # The database is shared with romm's postgres (forgejo is on sqlite). Immich
   # adds pgvector + vectorchord and a shared_preload_libraries entry, so the
   # first switch restarts postgresql and romm goes down with it briefly.
-  # services.postgresql.package is still pinned to 14 by stateVersion 23.05,
-  # which immich supports.
+  #
+  # Pinned explicitly because nixpkgs 26.11 removed postgresql_14, which is what
+  # stateVersion 23.05 would otherwise select. The cluster on disk is still 14.x,
+  # so dump and restore it before switching -- pg18 refuses a v14 data directory.
+  services.postgresql.package = pkgs.postgresql_18;
 
   # Snapshots. Enabled here because this library is the one thing on the pool
   # that is not re-downloadable; other datasets can be added to `datasets`.

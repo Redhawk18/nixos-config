@@ -56,14 +56,15 @@
         "nixpkgs": [
           "nixpkgs"
         ],
+        "nixpkgs-pnpm": "nixpkgs-pnpm",
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1794283067,
-        "narHash": "sha256-yqhAgONkJPj2LF4E9y9bl0E5H65wFDNvvr0NQWSXl7M=",
+        "lastModified": 1795962624,
+        "narHash": "sha256-4KU7CtrBi5jUq1n73+2OtGc/85yz5QcpeQ/Dm2jyFgU=",
         "ref": "refs/heads/master",
-        "rev": "62e314627ff05a3faaeabf2d5651eb52e967519b",
-        "revCount": 16,
+        "rev": "759b648b89262e668f11169a84b236b207d1d98e",
+        "revCount": 17,
         "type": "git",
         "url": "https://git.redhawkcodes.dev/Redhawk18/blog.git"
       },
@@ -698,6 +699,22 @@
       "original": {
         "owner": "nix-community",
         "repo": "nixpkgs.lib",
+        "type": "github"
+      }
+    },
+    "nixpkgs-pnpm": {
+      "locked": {
+        "lastModified": 1795832974,
+        "narHash": "sha256-XN5NAtLERsuB/F5DWyeUxpxILlFEHbNSUaBYOIzRJp4=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "8ce6465c7afa9179ae4f6d785e1f06dc1a5a6862",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "8ce6465c7afa9179ae4f6d785e1f06dc1a5a6862",
         "type": "github"
       }
     },
