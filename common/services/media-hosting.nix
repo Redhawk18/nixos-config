@@ -1,12 +1,14 @@
 {
   config,
   lib,
+  pkgs,
   unstable,
   ...
 }:
 let
   cfg = config.services.media-hosting;
   torrentDir = "${cfg.storageBase}/qbittorrent";
+  qbtConfigDir = "${lib.removeSuffix "/" config.services.qbittorrent.profileDir}/qBittorrent/config";
   crossSeedDir = "${cfg.storageBase}/cross-seed-links";
   libraryDir = if cfg.libraryDir != null then cfg.libraryDir else "${cfg.storageBase}/server_files";
 in
@@ -100,7 +102,18 @@ in
       webuiPort = 8081;
       extraArgs = [ "--confirm-legal-notice" ];
     };
-    systemd.services.qbittorrent.serviceConfig.UMask = "0002";
+    systemd.services.qbittorrent.serviceConfig = {
+      UMask = "0002";
+      # An unclean shutdown leaves lockfile + ipc-socket behind in the profile. This
+      # unit's sandbox hides /proc from qbittorrent-nox, so Qt records an empty boot id
+      # and app name in the lockfile and can no longer recognise the lock as stale --
+      # it then assumes another instance owns the profile and exits 0 silently on every
+      # start. systemd already guarantees a single instance of this unit, so clearing
+      # both before start is safe.
+      ExecStartPre = [
+        "-${pkgs.coreutils}/bin/rm -f ${qbtConfigDir}/lockfile ${qbtConfigDir}/ipc-socket"
+      ];
+    };
 
     services.cross-seed = {
       enable = true;

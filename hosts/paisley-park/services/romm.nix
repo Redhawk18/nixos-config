@@ -1,4 +1,4 @@
-{ lib, unstable, ... }:
+{ lib, ... }:
 let
   dataDir = "/boundman/romm";
   romsDir = "/boundman/server_files/Roms";
@@ -6,14 +6,6 @@ let
   secretsFile = "/var/lib/romm/secrets.env";
 in
 {
-  # services.romm only exists in unstable; nixos-26.05 has neither the module
-  # nor the romm/rahasher packages.
-  imports = [ (unstable.path + "/nixos/modules/services/web-apps/romm.nix") ];
-
-  nixpkgs.overlays = [
-    (_final: _prev: { inherit (unstable) romm rahasher; })
-  ];
-
   services.romm = {
     enable = true;
 

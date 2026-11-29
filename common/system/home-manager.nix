@@ -24,7 +24,11 @@ let
   homeSkillDirs = [
     ".agents/skills"
     ".claude/skills"
+    # codex reads $CODEX_HOME/skills and has no .agents fallback.
+    ".codex/skills"
     ".gemini/skills"
+    # qwen-code forked gemini-cli but dropped its .agents fallback.
+    ".qwen/skills"
   ];
 in
 {
@@ -254,8 +258,13 @@ in
         configFile = {
           "nvim".source = inputs.neovim-config;
         }
-        # opencode reads skills from $XDG_CONFIG_HOME/opencode/skills.
-        // mkSkillLinks [ "opencode/skills" ];
+        # opencode reads skills from $XDG_CONFIG_HOME/opencode/skills, and
+        # agents/skills is the XDG variant of the cross-agent convention
+        # (probed by amp, goose and crush alongside ~/.agents/skills).
+        // mkSkillLinks [
+          "agents/skills"
+          "opencode/skills"
+        ];
       };
     };
 }
