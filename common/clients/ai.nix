@@ -1,17 +1,27 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
 }:
+let
+  llm-agents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+in
 {
   config = lib.mkMerge [
-    # ai tooling comes along whenever development is enabled
     { ai = lib.mkDefault config.desktop.programming; }
 
     (lib.mkIf config.ai {
       environment.systemPackages = [
-        pkgs.claude-code
+        llm-agents.claude-code
+        llm-agents.qwen-code
+      ];
+    })
+
+    (lib.mkIf (config.ai && config.desktop.enable) {
+      environment.systemPackages = [
+        llm-agents.claude-desktop
       ];
     })
   ];

@@ -23,6 +23,9 @@
     led-matrix-daemon.url = "github:night-crawler/led_matrix_daemon";
     led-matrix-monitoring.url = "github:night-crawler/led_matrix_monitoring";
     nix-minecraft.url = "github:infinidoge/nix-minecraft";
+    # No nixpkgs follows: upstream only tests against its own unstable pin,
+    # and following would miss cache.numtide.com hits.
+    llm-agents.url = "github:numtide/llm-agents.nix";
 
     # Dotfiles
     blog = {
