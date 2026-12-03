@@ -15,7 +15,7 @@
 
     servers = {
       "1.21-World" = {
-        enable = true;
+        enable = false;
         package = pkgs.minecraftServers.vanilla-26_3;
         jvmOpts = "-Xms1G -Xmx8G";
 
