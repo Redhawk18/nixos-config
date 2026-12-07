@@ -1,0 +1,155 @@
+diff -ruN -x __pycache__ a/src/config.py b/src/config.py
+--- a/src/config.py	2026-12-07 07:30:49.895727537 -0500
++++ b/src/config.py	2026-12-07 07:31:19.435898393 -0500
+@@ -26,6 +26,15 @@
+         self.torrent_dir = Path(os.getenv('TORRENT_DIR', '/data/torrents'))
+         self.media_library_dir = Path(os.getenv('MEDIA_LIBRARY_DIR', '/data/media'))
+ 
++        # Torrents saved under any of these paths (comma-separated) are never
++        # deleted or hardlink-fixed. They still count when grouping torrents
++        # that share files.
++        self.exclude_paths = [
++            os.path.normpath(p.strip())
++            for p in os.getenv('EXCLUDE_PATHS', '').split(',')
++            if p.strip()
++        ]
++
+         self.deletion_rules = self._parse_deletion_criteria(
+             os.getenv('DELETION_CRITERIA', '30d 2.0')
+         )
+@@ -92,6 +101,11 @@
+             raise ValueError("MEDIA_EXTENSIONS must contain at least one extension")
+         return extensions
+ 
++    def is_excluded(self, save_path) -> bool:
++        """True when save_path is one of EXCLUDE_PATHS or inside one."""
++        p = os.path.normpath(str(save_path))
++        return any(p == ex or p.startswith(ex.rstrip(os.sep) + os.sep) for ex in self.exclude_paths)
++
+     def _get_required(self, key: str) -> str:
+         """Get required environment variable or raise error."""
+         value = os.getenv(key)
+@@ -240,6 +254,7 @@
+             f"  qbt_host={self.qbt_host}:{self.qbt_port}\n"
+             f"  torrent_dir={self.torrent_dir}\n"
+             f"  media_library_dir={self.media_library_dir}\n"
++            f"  exclude_paths={','.join(self.exclude_paths) or 'none'}\n"
+             f"  deletion_rules={self.format_deletion_rules(self.deletion_rules)}\n"
+             f"  dry_run={self.dry_run}\n"
+             f"  fix_hardlinks={self.fix_hardlinks}\n"
+diff -ruN -x __pycache__ a/src/main.py b/src/main.py
+--- a/src/main.py	2026-12-07 07:30:49.895930117 -0500
++++ b/src/main.py	2026-12-07 07:31:19.439903456 -0500
+@@ -94,6 +94,33 @@
+     return True
+ 
+ 
++def build_path_map(qbt_client: QBittorrentClient, torrents) -> Dict[str, set]:
++    """Map each file path (normalised) to the hashes of every torrent that uses it."""
++    logger = logging.getLogger(__name__)
++    path_map: Dict[str, set] = defaultdict(set)
++    for torrent in torrents:
++        try:
++            for tf in qbt_client.torrents_files(torrent.hash):
++                path_map[os.path.normpath(str(Path(torrent.save_path) / tf.name))].add(torrent.hash)
++        except Exception as e:
++            logger.warning(f"Could not list files for torrent {torrent.name}: {e}")
++    return path_map
++
++
++def files_shared_with_live_torrent(torrent_hash: str, file_paths: List[str],
++                                   path_map: Dict[str, set], removed: set) -> bool:
++    """True when another torrent still in qBittorrent uses one of these exact paths.
++
++    Two torrents can point at the same files (e.g. the same release added twice).
++    Deleting one of them with delete_files=True would leave the other with no data.
++    """
++    for p in file_paths:
++        for other in path_map.get(os.path.normpath(p), ()):
++            if other != torrent_hash and other not in removed:
++                return True
++    return False
++
++
+ def _deletion_cap_reached(config: Config, stats: WorkflowStats) -> bool:
+     """Check whether this run's deletion cap (MAX_DELETIONS_PER_RUN) has been reached."""
+     return config.max_deletions_per_run > 0 and stats.torrents_deleted >= config.max_deletions_per_run
+@@ -140,6 +167,12 @@
+         else:
+             raise RuntimeError(message)
+ 
++    for p in config.exclude_paths:
++        logger.info(f"Excluding torrents under: {p}")
++    path_map = build_path_map(qbt_client, torrents)
++    # Torrents removed from qBittorrent this run (their paths no longer count as in use)
++    removed_hashes = set()
++
+     # --- Dead tracker pass ---
+     deleted_hashes = set()
+     if config.delete_dead_trackers:
+@@ -150,6 +183,10 @@
+             if is_dead_tracker_torrent(qbt_client, torrent, config.dead_tracker_messages):
+                 logger.info(f"  Dead tracker detected: {torrent.name}")
+ 
++                if config.is_excluded(torrent.save_path):
++                    logger.info(f"  Keeping dead tracker torrent (under an excluded path): {torrent.name}")
++                    continue
++
+                 if _deletion_cap_reached(config, stats):
+                     logger.warning(
+                         f"  Skipping deletion (MAX_DELETIONS_PER_RUN={config.max_deletions_per_run} reached): {torrent.name}"
+@@ -175,14 +212,18 @@
+                     )
+                     continue
+ 
+-                size = space_accountant.estimate_freed(dead_file_paths)
++                shared = files_shared_with_live_torrent(torrent.hash, dead_file_paths, path_map, removed_hashes)
++                if shared:
++                    logger.warning(f"  Another torrent uses the same files - removing torrent only, keeping files: {torrent.name}")
++                size = 0 if shared else space_accountant.estimate_freed(dead_file_paths)
+                 success = torrent_cleaner.delete_torrent(
+                     torrent.hash,
+                     torrent.name,
+-                    delete_files=True
++                    delete_files=not shared
+                 )
+                 if success:
+                     deleted_hashes.add(torrent.hash)
++                    removed_hashes.add(torrent.hash)
+                     stats.torrents_deleted_dead_tracker += 1
+                     stats.space_freed_dead_tracker_bytes += size
+                     stats.deleted_torrents.append(f"[dead tracker] {torrent.name}")
+@@ -272,6 +313,12 @@
+ 
+         logger.info(f"  Deletion check: {', '.join(deletion_check.reasons)}")
+ 
++        if config.is_excluded(save_path):
++            logger.info(f"  Keeping torrent (under an excluded path)")
++            stats.torrents_kept += 1
++            stats.torrents_kept_criteria_not_met += 1
++            continue
++
+         # Skip incomplete torrents (no files to process)
+         if deletion_check.stats.seeding_time_seconds is None:
+             stats.torrents_kept += 1
+@@ -408,14 +455,18 @@
+ 
+             logger.info(f"  Deleting torrent (meets criteria, no media files linked to media library)")
+ 
+-            freed = space_accountant.estimate_freed(file_paths)
++            shared = files_shared_with_live_torrent(torrent_hash, file_paths, path_map, removed_hashes)
++            if shared:
++                logger.warning(f"  Another torrent uses the same files - removing torrent only, keeping files")
++            freed = 0 if shared else space_accountant.estimate_freed(file_paths)
+             success = torrent_cleaner.delete_torrent(
+                 torrent_hash,
+                 torrent_name,
+-                delete_files=True
++                delete_files=not shared
+             )
+ 
+             if success:
++                removed_hashes.add(torrent_hash)
+                 stats.torrents_deleted += 1
+                 stats.space_freed_criteria_bytes += freed
+                 stats.deleted_torrents.append(torrent_name)

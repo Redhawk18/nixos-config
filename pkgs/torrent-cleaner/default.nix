@@ -26,6 +26,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     hash = "sha256-yCHZ1W/JSM2ZDNsR5/bCYd430pUqUblU32X3cecdqn8=";
   };
 
+  # - EXCLUDE_PATHS: torrents saved under these paths are never deleted or
+  #   hardlink-fixed.
+  # - Never delete files that another torrent still in qBittorrent uses at the
+  #   same path. Upstream deleted one of two duplicate torrents with
+  #   delete_files=True, which left the other with no data.
+  patches = [ ./protect-shared-and-excluded.patch ];
+
   nativeBuildInputs = [ makeWrapper ];
 
   # Pure Python app with no build system; the source is run as `python -m src.main`

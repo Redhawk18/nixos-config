@@ -35,6 +35,13 @@
     storageBase = "/boundman";
   };
 
+  # Own uploads live here. torrent-cleaner must never delete or hardlink-fix them
+  # (it deleted 62 of them in Nov 2026 and left 16 duplicate torrents with no data).
+  # The AnimeBytes FLAC uploads seed straight from deemix Music, which holds the
+  # original files.
+  services.torrent-cleaner.settings.EXCLUDE_PATHS =
+    "/boundman/qbittorrent-original,/boundman/server_files/Random/Music/deemix Music";
+
   services.cross-seed.settings.torznab = [
     "http://localhost:9696/1/api?apikey=20a94ff4aba24e37b41a30e4f073e04c" # TorrentLeech
     "http://localhost:9696/4/api?apikey=20a94ff4aba24e37b41a30e4f073e04c" # AnimeBytes
