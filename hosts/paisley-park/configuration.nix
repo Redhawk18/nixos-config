@@ -40,7 +40,7 @@
   # The AnimeBytes FLAC uploads seed straight from deemix Music, which holds the
   # original files.
   services.torrent-cleaner.settings.EXCLUDE_PATHS =
-    "/boundman/qbittorrent-original,/boundman/server_files/Random/Music/deemix Music";
+    "/boundman/qbittorrent-original,/boundman/server_files/Random/Music/deemix Music,/boundman/server_files/Random/Music/orpheus-uploads";
 
   services.cross-seed.settings.torznab = [
     "http://localhost:9696/1/api?apikey=20a94ff4aba24e37b41a30e4f073e04c" # TorrentLeech
