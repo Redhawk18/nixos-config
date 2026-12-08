@@ -10,11 +10,8 @@
       output_name = 1;
 
       min_threads = 8;
-      encoder = "amdvce";
-
-      amd_usage = "ultralowlatency";
-      amd_quality = "speed";
-      amd_coder = "cavlc";
+      capture = "kwin"; # Sunshine 2026.9+ drops CAP_SYS_ADMIN, so KMS fails; portal hangs on a KDE prompt
+      encoder = "vaapi"; # vulkan encoder gives black frames with kwin capture
     };
   };
 }
