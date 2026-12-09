@@ -29,6 +29,9 @@
   ai = true;
   tailscale = true;
   xmrig = true;
+  # Rule out xmrig's ryzen_17h MSR tweak as the cause of the Dec 2026
+  # memory-corruption crashes (Oops in mas_walk, panic 2026-12-08).
+  services.xmrig.settings.randomx.wrmsr = false;
 
   services.media-hosting = {
     enable = true;
