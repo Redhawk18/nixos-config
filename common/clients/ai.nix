@@ -21,6 +21,7 @@ in
 
     (lib.mkIf (config.ai && config.desktop.enable) {
       environment.systemPackages = [
+        pkgs.chromium # claude chrome
         llm-agents.claude-desktop
       ];
     })
